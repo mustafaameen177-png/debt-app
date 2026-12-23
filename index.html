@@ -1,0 +1,884 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>نظام تسديد الديون والأقساط</title>
+  <link rel="manifest" href="manifest.json" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="تسديد الديون" />
+<link rel="apple-touch-icon" href="icon.png" />
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-2: #0b1220;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --border: #334155;
+      --accent: #38bdf8;
+      --danger: #ef4444;
+      --danger-bg: rgba(239, 68, 68, 0.15);
+      --warn: #f59e0b;
+      --warn-bg: rgba(245, 158, 11, 0.15);
+      --ok: #22c55e;
+      --ok-bg: rgba(34, 197, 94, 0.15);
+    }
+    body.light {
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --card-2: #f8fafc;
+      --text: #0f172a;
+      --muted: #475569;
+      --border: #cbd5e1;
+      --accent: #0284c7;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 90px; transition: background 0.25s ease, color 0.25s ease; }
+    header {
+      position: sticky; top: 0; z-index: 20;
+      background: var(--card); border-bottom: 1px solid var(--border);
+      padding: 12px 14px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    header h1 { margin: 0; font-size: 1rem; }
+    .hdr-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+    button, input, select { font-size: 0.88rem; border-radius: 10px; border: 1px solid var(--border); }
+    button {
+      cursor: pointer; padding: 7px 10px; background: var(--card-2); color: var(--text); font-weight: 600;
+      transition: transform 0.14s ease, background 0.2s ease, opacity 0.2s ease;
+    }
+    button:active { transform: scale(0.95); }
+    button.primary { background: var(--accent); color: #06131e; border: none; }
+    button.ok { background: var(--ok); color: #061a0e; border: none; }
+    button.danger { background: var(--danger); color: #fff; border: none; }
+    .wrap { max-width: 740px; margin: 0 auto; padding: 14px; }
+    .alert-banner {
+      background: var(--danger-bg); border: 1px solid var(--danger); color: #fecaca;
+      padding: 12px; border-radius: 12px; margin-bottom: 14px;
+      display: none; align-items: center; justify-content: space-between; gap: 10px;
+      animation: fadeSlideIn 0.28s ease;
+    }
+    body.light .alert-banner { color: #991b1b; }
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; }
+    .stat { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 12px; }
+    .stat .lbl { font-size: 0.76rem; color: var(--muted); }
+    .stat .val { font-size: 0.98rem; font-weight: 700; margin-top: 4px; }
+    .toolbar { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
+    .toolbar input { width: 100%; padding: 10px 12px; background: var(--card); color: var(--text); }
+    .chips { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
+    .chip { white-space: nowrap; border-radius: 999px; padding: 7px 14px; font-size: 0.84rem; }
+    .chip.active { background: var(--accent); color: #06131e; border-color: var(--accent); }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+      padding: 14px; margin-bottom: 12px;
+      animation: fadeSlideIn 0.26s ease;
+      transition: border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+    .card.is-due { border-color: rgba(239, 68, 68, 0.7); box-shadow: 0 0 0 1px rgba(239, 68, 68, 0.22); }
+    .progress-wrap {
+      height: 6px; width: 100%; background: var(--card-2); border-radius: 999px;
+      overflow: hidden; margin-top: 10px;
+    }
+    .progress-bar {
+      height: 100%; background: linear-gradient(90deg, var(--accent), var(--ok));
+      transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+    .badge { padding: 4px 10px; border-radius: 999px; font-size: 0.76rem; font-weight: 700; white-space: nowrap; }
+    .b-due { background: var(--danger-bg); color: #f87171; border: 1px solid var(--danger); }
+    .b-pending { background: var(--warn-bg); color: #fbbf24; border: 1px solid var(--warn); }
+    .b-paid { background: var(--ok-bg); color: #4ade80; border: 1px solid var(--ok); }
+    body.light .b-due { color: #b91c1c; }
+    body.light .b-pending { color: #b45309; }
+    body.light .b-paid { color: #15803d; }
+    .meta { margin-top: 10px; font-size: 0.85rem; color: var(--muted); display: grid; gap: 4px; }
+    .meta strong { color: var(--text); }
+    .card-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .fab {
+      position: fixed; bottom: 20px; left: 20px; z-index: 30;
+      width: 58px; height: 58px; border-radius: 50%;
+      background: var(--accent); color: #06131e; border: none;
+      font-size: 1.8rem; display: grid; place-items: center;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.35);
+    }
+    .modal-bg {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 50;
+      display: none; align-items: flex-end; justify-content: center;
+      opacity: 0; transition: opacity 0.22s ease;
+    }
+    .modal-bg.open { display: flex; opacity: 1; }
+    .modal {
+      background: var(--card); width: 100%; max-width: 740px; max-height: 92vh; overflow-y: auto;
+      border-radius: 20px 20px 0 0; padding: 18px; border-top: 1px solid var(--border);
+      transform: translateY(28px); transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .modal-bg.open .modal { transform: translateY(0); }
+    .sec-title {
+      font-size: 0.9rem; font-weight: 700; color: var(--accent);
+      margin: 14px 0 8px; padding-bottom: 4px; border-bottom: 1px solid var(--border);
+    }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 10px; }
+    .field label { font-size: 0.8rem; color: var(--muted); }
+    .field input, .field select { padding: 9px 10px; background: var(--card-2); color: var(--text); width: 100%; }
+    .preview-box {
+      margin-top: 6px; border: 1px dashed var(--border); border-radius: 10px;
+      min-height: 90px; display: grid; place-items: center; overflow: hidden; background: var(--card-2);
+    }
+    .preview-box img { width: 100%; max-height: 140px; object-fit: cover; display: block; }
+    .doc-card { background: var(--card-2); border: 1px solid var(--border); border-radius: 12px; padding: 10px; }
+    .doc-card img { width: 100%; height: 180px; object-fit: cover; border-radius: 8px; margin-top: 6px; cursor: pointer; }
+    .total-box {
+      background: var(--card-2); border: 1px dashed var(--accent);
+      border-radius: 12px; padding: 12px; margin: 10px 0;
+      display: grid; gap: 6px; font-weight: 700;
+    }
+    .total-row { display: flex; justify-content: space-between; }
+    .modal-foot { display: flex; gap: 10px; margin-top: 14px; }
+    .modal-foot button { flex: 1; padding: 12px; }
+    a.btn-link {
+      text-decoration: none; display: inline-flex; align-items: center;
+      padding: 7px 10px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--card-2); color: var(--text); font-size: 0.84rem; font-weight: 600;
+    }
+    .month-summary {
+      background: linear-gradient(135deg, rgba(56,189,248,0.16), rgba(34,197,94,0.12));
+      border: 1px solid var(--accent); border-radius: 14px; padding: 14px; margin-bottom: 14px;
+      display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+    }
+    .ledger-row {
+      background: var(--card-2); border: 1px solid var(--border); border-radius: 12px;
+      padding: 12px; margin-bottom: 10px; animation: fadeSlideIn 0.24s ease;
+    }
+    .ledger-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-weight: 700; }
+    .pill { background: var(--card); border: 1px solid var(--border); padding: 3px 9px; border-radius: 999px; font-size: 0.78rem; }
+    .flex-box {
+      background: var(--card-2); border: 1px solid var(--border); border-radius: 12px;
+      padding: 12px; margin-bottom: 12px;
+    }
+    table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 0.83rem; }
+    th, td { border-bottom: 1px solid var(--border); padding: 7px 5px; text-align: right; }
+    th { color: var(--muted); font-size: 0.76rem; }
+    td input { width: 105px; padding: 6px; background: var(--card); color: var(--text); }
+    tr.paid-flash { animation: rowFlash 0.75s ease; }
+
+    /* طبقة علامة الدولار عند التسديد */
+    #dollarFxLayer {
+      position: fixed; inset: 0; pointer-events: none; z-index: 90; overflow: hidden;
+    }
+    .dollar-pop {
+      position: absolute;
+      font-weight: 900;
+      color: #4ade80;
+      text-shadow: 0 0 18px rgba(34, 197, 94, 0.75);
+      animation: dollarFloat 1.15s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .dollar-flash-overlay {
+      position: fixed; inset: 0; pointer-events: none; z-index: 80;
+      background: radial-gradient(circle at center, rgba(34, 197, 94, 0.24), transparent 70%);
+      animation: screenPulse 0.75s ease forwards;
+    }
+
+    @keyframes fadeSlideIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes rowFlash {
+      0% { background: rgba(34, 197, 94, 0.38); }
+      100% { background: transparent; }
+    }
+    @keyframes dollarFloat {
+      0% { opacity: 0; transform: translateY(16px) scale(0.55) rotate(-12deg); }
+      25% { opacity: 1; transform: translateY(-10px) scale(1.18) rotate(6deg); }
+      100% { opacity: 0; transform: translateY(-120px) scale(0.95) rotate(14deg); }
+    }
+    @keyframes screenPulse {
+      0% { opacity: 0; }
+      35% { opacity: 1; }
+      100% { opacity: 0; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div id="dollarFxLayer"></div>
+
+  <header>
+    <h1>نظام تسديد الديون</h1>
+    <div class="hdr-actions">
+      <button id="btnLedger" type="button">السجل</button>
+      <button id="btnNotify" type="button">إشعارات</button>
+      <button id="btnExport" type="button">CSV</button>
+      <button id="btnTheme" type="button">الوضع</button>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <div id="alertBanner" class="alert-banner">
+      <span id="alertText"></span>
+      <button id="btnShowDue" type="button" class="danger">عرضهم</button>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><div class="lbl">المفروض هذا الشهر</div><div class="val" id="stMonthDue">0</div></div>
+      <div class="stat"><div class="lbl">مطلوب تسليم (معاملات)</div><div class="val" id="stDue" style="color:var(--danger)">0</div></div>
+      <div class="stat"><div class="lbl">إجمالي غير المدفوع</div><div class="val" id="stTotal">0</div></div>
+    </div>
+
+    <div class="toolbar">
+      <input id="searchInput" type="search" placeholder="ابحث باسم الزبون، الكفيل، الآيتم، أو الهاتف..." />
+      <div class="chips">
+        <button class="chip active" data-filter="all">الكل</button>
+        <button class="chip" data-filter="due">مطلوب تسليم</button>
+        <button class="chip" data-filter="pending">جاري</button>
+        <button class="chip" data-filter="paid">مكتمل</button>
+      </div>
+    </div>
+
+    <div id="list"></div>
+  </div>
+
+  <button class="fab" id="btnAdd" title="إضافة دين جديد">+</button>
+
+  <!-- نافذة الإضافة / التعديل -->
+  <div class="modal-bg" id="modalBg">
+    <div class="modal">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h2 id="modalTitle" style="margin:0;font-size:1.08rem;">إضافة معاملة تقسيط / دين</h2>
+        <button type="button" id="btnCloseForm">إغلاق</button>
+      </div>
+      <form id="debtForm">
+        <input type="hidden" id="editId" />
+
+        <div class="sec-title">1. معلومات الزبون وصور البطاقات</div>
+        <div class="grid2">
+          <div class="field"><label>اسم الزبون *</label><input id="cName" required /></div>
+          <div class="field"><label>رقم الهاتف *</label><input id="cPhone" required placeholder="077..." /></div>
+        </div>
+        <div class="grid2">
+          <div class="field">
+            <label>صورة البطاقة الموحدة (الزبون)</label>
+            <input id="cUniImg" type="file" accept="image/*" />
+            <div class="preview-box" id="prevCUni"><span style="color:var(--muted);font-size:0.78rem">لا توجد صورة</span></div>
+          </div>
+          <div class="field">
+            <label>صورة بطاقة السكن (الزبون)</label>
+            <input id="cResImg" type="file" accept="image/*" />
+            <div class="preview-box" id="prevCRes"><span style="color:var(--muted);font-size:0.78rem">لا توجد صورة</span></div>
+          </div>
+        </div>
+
+        <div class="sec-title">2. معلومات الكفيل وصور البطاقات</div>
+        <div class="grid2">
+          <div class="field"><label>اسم الكفيل *</label><input id="gName" required /></div>
+          <div class="field"><label>رقم هاتف الكفيل *</label><input id="gPhone" required placeholder="078..." /></div>
+        </div>
+        <div class="grid2">
+          <div class="field">
+            <label>صورة البطاقة الموحدة (الكفيل)</label>
+            <input id="gUniImg" type="file" accept="image/*" />
+            <div class="preview-box" id="prevGUni"><span style="color:var(--muted);font-size:0.78rem">لا توجد صورة</span></div>
+          </div>
+          <div class="field">
+            <label>صورة بطاقة السكن (الكفيل)</label>
+            <input id="gResImg" type="file" accept="image/*" />
+            <div class="preview-box" id="prevGRes"><span style="color:var(--muted);font-size:0.78rem">لا توجد صورة</span></div>
+          </div>
+        </div>
+
+        <div class="sec-title">3. الآيتم، المقدمة، النسبة، وعدد الأشهر</div>
+        <div class="field"><label>اسم الآيتم (المادة المشتراة) *</label><input id="itemName" required /></div>
+        <div class="grid2">
+          <div class="field"><label>سعر الآيتم (د.ع) *</label><input id="itemPrice" type="number" min="0" required /></div>
+          <div class="field"><label>المقدمة / الدفعة الأولى (د.ع)</label><input id="downPayment" type="number" min="0" value="0" /></div>
+        </div>
+        <div class="grid2">
+          <div class="field">
+            <label>نوع احتساب العمولة</label>
+            <select id="commMode">
+              <option value="percent">نسبة مئوية (%) من السعر</option>
+              <option value="fixed">مبلغ ثابت / تعديل حر</option>
+            </select>
+          </div>
+          <div class="field"><label>النسبة (%) (مثلاً 15)</label><input id="commRate" type="number" min="0" step="0.5" value="15" /></div>
+        </div>
+        <div class="grid3">
+          <div class="field"><label>مبلغ العمولة (د.ع)</label><input id="commission" type="number" min="0" value="0" required /></div>
+          <div class="field"><label>عدد الأشهر *</label><input id="months" type="number" min="1" max="60" value="10" required /></div>
+          <div class="field"><label>تاريخ أول قسط *</label><input id="startDate" type="date" required /></div>
+        </div>
+        <div class="total-box">
+          <div class="total-row"><span>المجموع الكلي:</span><span id="calcTotal">0 د.ع</span></div>
+          <div class="total-row"><span>الباقي بعد المقدمة:</span><span id="calcRemaining">0 د.ع</span></div>
+          <div class="total-row" style="color:var(--accent)"><span>القسط الشهري التقديري:</span><span id="calcMonthly">0 د.ع</span></div>
+        </div>
+
+        <div class="modal-foot">
+          <button type="button" id="btnCancel">إلغاء</button>
+          <button type="submit" class="primary">حفظ وتوليد الأقساط</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- نافذة عرض صور البطاقات -->
+  <div class="modal-bg" id="docsBg">
+    <div class="modal">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <h2 id="docsTitle" style="margin:0;font-size:1.05rem;">صور البطاقات</h2>
+        <button type="button" id="btnCloseDocs">إغلاق</button>
+      </div>
+      <div class="grid2" id="docsGrid"></div>
+    </div>
+  </div>
+
+  <!-- نافذة السجل الشامل -->
+  <div class="modal-bg" id="ledgerBg">
+    <div class="modal">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <h2 style="margin:0;font-size:1.08rem;">السجل الشهري للزبائن</h2>
+        <button type="button" id="btnCloseLedger">إغلاق</button>
+      </div>
+      <div class="month-summary">
+        <div>
+          <div style="font-size:0.78rem;color:var(--muted)">المفروض أستلمه هذا الشهر</div>
+          <div id="ledMonthTarget" style="font-size:1.1rem;font-weight:700;color:var(--accent)">0 د.ع</div>
+        </div>
+        <div>
+          <div style="font-size:0.78rem;color:var(--muted)">المتبقي غير المستلم هذا الشهر</div>
+          <div id="ledMonthRemain" style="font-size:1.1rem;font-weight:700;color:var(--danger)">0 د.ع</div>
+        </div>
+      </div>
+      <div id="ledgerBody"></div>
+    </div>
+  </div>
+
+  <!-- نافذة تفاصيل أقساط زبون واحد (مع خطة مرنة) -->
+  <div class="modal-bg" id="instBg">
+    <div class="modal">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <h2 id="instTitle" style="margin:0;font-size:1.05rem;">جدول الأقساط</h2>
+        <button type="button" id="btnCloseInst">إغلاق</button>
+      </div>
+      <div id="instSummary" class="meta" style="margin-bottom:10px;"></div>
+
+      <div class="flex-box">
+        <div style="font-size:0.84rem;font-weight:700;color:var(--accent);margin-bottom:8px;">توزيع مرن للأقساط (مثال: أول 6 أشهر 50 والباقي 150)</div>
+        <div class="grid3">
+          <div class="field" style="margin:0"><label>عدد الأشهر الأولى</label><input id="flexMonths" type="number" min="1" value="6" /></div>
+          <div class="field" style="margin:0"><label>قسط الأشهر الأولى</label><input id="flexFirstAmt" type="number" min="0" value="50000" /></div>
+          <div class="field" style="margin:0"><label>قسط بقية الأشهر</label><input id="flexRestAmt" type="number" min="0" value="150000" /></div>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;">
+          <button type="button" class="primary" id="btnApplyFlex">تطبيق التوزيع المرن</button>
+          <button type="button" id="btnBalanceLast">موازنة الفرق على آخر قسط</button>
+        </div>
+      </div>
+
+      <table>
+        <thead>
+          <tr><th>الشهر</th><th>تاريخ الاستحقاق</th><th>المبلغ (قابل للتعديل)</th><th>الحالة</th><th>إجراء</th></tr>
+        </thead>
+        <tbody id="instTableBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "debt_manager_v6";
+    const todayStr = () => new Date().toISOString().slice(0, 10);
+    const currentYM = () => todayStr().slice(0, 7);
+
+    function triggerDollarAnimation() {
+      const layer = document.getElementById("dollarFxLayer");
+      if (!layer) return;
+
+      const flash = document.createElement("div");
+      flash.className = "dollar-flash-overlay";
+      document.body.appendChild(flash);
+      setTimeout(() => flash.remove(), 800);
+
+      const count = 12;
+      for (let i = 0; i < count; i++) {
+        const el = document.createElement("span");
+        el.className = "dollar-pop";
+        el.textContent = "$";
+        el.style.left = (10 + Math.random() * 80) + "%";
+        el.style.top = (35 + Math.random() * 45) + "%";
+        el.style.fontSize = (24 + Math.random() * 26) + "px";
+        el.style.animationDelay = (Math.random() * 0.22) + "s";
+        layer.appendChild(el);
+        setTimeout(() => el.remove(), 1450);
+      }
+    }
+
+    function addMonths(dateStr, count) {
+      const d = new Date(dateStr + "T00:00:00");
+      d.setMonth(d.getMonth() + count);
+      return d.toISOString().slice(0, 10);
+    }
+
+    function buildSchedule(remaining, months, startDate) {
+      const base = Math.floor(remaining / months);
+      const rem = remaining - base * months;
+      const list = [];
+      for (let i = 0; i < months; i++) {
+        list.push({
+          num: i + 1,
+          dueDate: addMonths(startDate, i),
+          amount: i === months - 1 ? base + rem : base,
+          paid: false,
+          paidDate: null
+        });
+      }
+      return list;
+    }
+
+    const seedData = [
+      {
+        id: "demo-1",
+        cName: "محمد علي", cPhone: "07701234567",
+        gName: "حسين كريم", gPhone: "07807654321",
+        cUniImg: "", cResImg: "", gUniImg: "", gResImg: "",
+        itemName: "جهاز منزلي",
+        itemPrice: 1500000, downPayment: 200000, commMode: "fixed", commRate: 0, commission: 0,
+        months: 10, startDate: todayStr(),
+        schedule: buildSchedule(1300000, 10, todayStr()),
+        notifiedDue: false
+      }
+    ];
+
+    let debts = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null") || seedData;
+    let currentFilter = "all";
+    let activeInstDebtId = null;
+    let lastPaidIdx = -1;
+    let draftImgs = { cUniImg: "", cResImg: "", gUniImg: "", gResImg: "" };
+
+    function save() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(debts)); }
+      catch { alert("مساحة التخزين ممتلئة بسبب حجم الصور. قلل حجم الصور أو احذف معاملات قديمة."); }
+    }
+
+    function getDebtStatus(d) {
+      const unpaid = d.schedule.filter(s => !s.paid);
+      if (!unpaid.length) return "paid";
+      return unpaid.some(s => todayStr() >= s.dueDate) ? "due" : "pending";
+    }
+
+    function getInstallmentStatus(s) {
+      if (s.paid) return "paid";
+      return todayStr() >= s.dueDate ? "due" : "pending";
+    }
+
+    function getMonthStats() {
+      const ym = currentYM();
+      let target = 0, remain = 0;
+      for (const d of debts) {
+        for (const s of d.schedule) {
+          if (s.dueDate.slice(0, 7) === ym) {
+            target += Number(s.amount || 0);
+            if (!s.paid) remain += Number(s.amount || 0);
+          }
+        }
+      }
+      return { target, remain };
+    }
+
+    function syncAndNotify() {
+      const dueDebts = debts.filter(d => getDebtStatus(d) === "due");
+      const banner = document.getElementById("alertBanner");
+      if (dueDebts.length > 0) {
+        banner.style.display = "flex";
+        document.getElementById("alertText").textContent =
+          `تنبيه مزامنة: يوجد ${dueDebts.length} زبون لديه قسط "مطلوب تسليم" اليوم.`;
+      } else {
+        banner.style.display = "none";
+      }
+      if ("Notification" in window && Notification.permission === "granted") {
+        let changed = false;
+        for (const d of dueDebts) {
+          if (!d.notifiedDue) {
+            new Notification("قسط مطلوب تسليم", { body: `${d.cName} — ${d.itemName}` });
+            d.notifiedDue = true;
+            changed = true;
+          }
+        }
+        if (changed) save();
+      }
+    }
+
+    function render() {
+      syncAndNotify();
+      const q = document.getElementById("searchInput").value.trim().toLowerCase();
+      const list = document.getElementById("list");
+      const mStats = getMonthStats();
+
+      let unpaidSum = 0, dueCount = 0;
+      for (const d of debts) {
+        if (getDebtStatus(d) === "due") dueCount++;
+        for (const s of d.schedule) if (!s.paid) unpaidSum += Number(s.amount || 0);
+      }
+
+      document.getElementById("stMonthDue").textContent = mStats.remain.toLocaleString() + " د.ع";
+      document.getElementById("stDue").textContent = dueCount;
+      document.getElementById("stTotal").textContent = unpaidSum.toLocaleString() + " د.ع";
+
+      const filtered = debts.filter(d => {
+        const st = getDebtStatus(d);
+        if (currentFilter !== "all" && st !== currentFilter) return false;
+        if (!q) return true;
+        return [d.cName, d.cPhone, d.gName, d.gPhone, d.itemName].some(v => (v || "").toLowerCase().includes(q));
+      });
+
+      if (!filtered.length) {
+        list.innerHTML = `<div class="card" style="text-align:center;color:var(--muted)">لا توجد معاملات مطابقة.</div>`;
+        return;
+      }
+
+      list.innerHTML = filtered.map(d => {
+        const st = getDebtStatus(d);
+        const total = Number(d.itemPrice) + Number(d.commission);
+        const down = Number(d.downPayment || 0);
+        const paidCount = d.schedule.filter(s => s.paid).length;
+        const pct = d.schedule.length ? Math.round((paidCount / d.schedule.length) * 100) : 0;
+        const remMonths = d.schedule.length - paidCount;
+        const nextDue = d.schedule.find(s => !s.paid)?.amount ?? 0;
+        const imgsCount = [d.cUniImg, d.cResImg, d.gUniImg, d.gResImg].filter(Boolean).length;
+        const badgeMap = {
+          due: `<span class="badge b-due">مطلوب تسليم</span>`,
+          pending: `<span class="badge b-pending">جاري</span>`,
+          paid: `<span class="badge b-paid">مكتمل</span>`
+        };
+        const waMsg = encodeURIComponent(
+          `مرحباً ${d.cName}، نذكركم بقسط (${d.itemName}) بمبلغ ${Number(nextDue).toLocaleString()} د.ع.`
+        );
+        return `
+          <div class="card ${st === "due" ? "is-due" : ""}">
+            <div class="card-top">
+              <div>
+                <div style="font-weight:700;font-size:1rem">${d.cName} — ${d.itemName}</div>
+                <div style="font-size:0.85rem;color:var(--accent);font-weight:700;margin-top:2px">
+                  القسط القادم: ${Number(nextDue).toLocaleString()} د.ع | المتبقي: ${remMonths} من ${d.months} شهر (${pct}%)
+                </div>
+              </div>
+              ${badgeMap[st]}
+            </div>
+            <div class="progress-wrap"><div class="progress-bar" style="width:${pct}%"></div></div>
+            <div class="meta">
+              <div>الكلي: <strong>${total.toLocaleString()}</strong> | المقدمة: <strong>${down.toLocaleString()}</strong> | الباقي للتقسيط: <strong>${Math.max(0, total - down).toLocaleString()} د.ع</strong></div>
+              <div>الزبون: <strong>${d.cPhone}</strong> | الكفيل: <strong>${d.gName}</strong> — <strong>${d.gPhone}</strong> | صور: <strong>${imgsCount}/4</strong></div>
+            </div>
+            <div class="card-actions">
+              <button class="primary" onclick="openInstallments('${d.id}')">الأقساط (${d.months})</button>
+              <button onclick="openDocs('${d.id}')">الصور (${imgsCount})</button>
+              <a class="btn-link" href="tel:${d.cPhone}">اتصال</a>
+              <a class="btn-link" target="_blank" href="https://wa.me/${d.cPhone.replace(/^0/, "964")}?text=${waMsg}">واتساب</a>
+              <button onclick="openEdit('${d.id}')">تعديل</button>
+              <button class="danger" onclick="removeDebt('${d.id}')">حذف</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderLedger() {
+      const mStats = getMonthStats();
+      document.getElementById("ledMonthTarget").textContent = mStats.target.toLocaleString() + " د.ع";
+      document.getElementById("ledMonthRemain").textContent = mStats.remain.toLocaleString() + " د.ع";
+      const box = document.getElementById("ledgerBody");
+      if (!debts.length) {
+        box.innerHTML = `<div style="color:var(--muted);text-align:center">السجل فارغ.</div>`;
+        return;
+      }
+      box.innerHTML = debts.map(d => {
+        const total = Number(d.itemPrice) + Number(d.commission);
+        const down = Number(d.downPayment || 0);
+        const remMonths = d.schedule.filter(s => !s.paid).length;
+        const remAmt = d.schedule.filter(s => !s.paid).reduce((a, b) => a + Number(b.amount || 0), 0);
+        return `
+          <div class="ledger-row">
+            <div class="ledger-head">
+              <span>${d.cName}</span>
+              <span class="pill">${remMonths ? `باقي ${remMonths} شهر` : "مكتمل"}</span>
+            </div>
+            <div class="meta">
+              <div>الآيتم: <strong>${d.itemName}</strong> | الكلي: <strong>${total.toLocaleString()}</strong> | المقدمة: <strong>${down.toLocaleString()}</strong></div>
+              <div>المتبقي الكلي: <strong>${remAmt.toLocaleString()} د.ع</strong></div>
+            </div>
+            <div style="margin-top:8px">
+              <button class="primary" onclick="openInstallments('${d.id}')">عرض وتعديل الأقساط الشهرية</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    window.openInstallments = (id) => {
+      activeInstDebtId = id;
+      const d = debts.find(x => x.id === id);
+      if (!d) return;
+      document.getElementById("instTitle").textContent = `أقساط ${d.cName} — ${d.itemName}`;
+      const total = Number(d.itemPrice) + Number(d.commission);
+      const down = Number(d.downPayment || 0);
+      const targetRem = Math.max(0, total - down);
+      const schedSum = d.schedule.reduce((a, b) => a + Number(b.amount || 0), 0);
+      const unpaidAmt = d.schedule.filter(s => !s.paid).reduce((a, b) => a + Number(b.amount || 0), 0);
+      const diff = targetRem - schedSum;
+
+      document.getElementById("instSummary").innerHTML = `
+        <div>المطلوب بعد المقدمة: <strong>${targetRem.toLocaleString()}</strong> | مجموع الجدول: <strong>${schedSum.toLocaleString()}</strong> | غير المدفوع: <strong style="color:var(--danger)">${unpaidAmt.toLocaleString()}</strong></div>
+        ${diff !== 0 ? `<div style="color:var(--warn)">فرق التوزيع عن المطلوب: <strong>${diff.toLocaleString()} د.ع</strong> (استخدم "موازنة الفرق على آخر قسط")</div>` : ""}
+      `;
+
+      const badgeMap = {
+        due: `<span class="badge b-due">مطلوب تسليم</span>`,
+        pending: `<span class="badge b-pending">جاري</span>`,
+        paid: `<span class="badge b-paid">مدفوع</span>`
+      };
+      document.getElementById("instTableBody").innerHTML = d.schedule.map((s, idx) => {
+        const st = getInstallmentStatus(s);
+        const flashClass = idx === lastPaidIdx ? "paid-flash" : "";
+        return `
+          <tr class="${flashClass}">
+            <td>الشهر ${s.num}</td>
+            <td>${s.dueDate}</td>
+            <td><input type="number" min="0" value="${s.amount}" onchange="editInstallmentAmt('${d.id}', ${idx}, this.value)" /></td>
+            <td>${badgeMap[st]}</td>
+            <td>
+              <button class="${s.paid ? "" : "ok"}" onclick="toggleInstallment('${d.id}', ${idx})">
+                ${s.paid ? "إلغاء" : "تسديد"}
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join("");
+      lastPaidIdx = -1;
+      document.getElementById("instBg").classList.add("open");
+    };
+
+    window.editInstallmentAmt = (id, idx, val) => {
+      const d = debts.find(x => x.id === id);
+      if (!d) return;
+      d.schedule[idx].amount = Math.max(0, Number(val || 0));
+      save(); openInstallments(id); render();
+      if (document.getElementById("ledgerBg").classList.contains("open")) renderLedger();
+    };
+
+    document.getElementById("btnApplyFlex").onclick = () => {
+      if (!activeInstDebtId) return;
+      const d = debts.find(x => x.id === activeInstDebtId);
+      if (!d) return;
+      const firstCount = Math.max(0, Number(document.getElementById("flexMonths").value || 0));
+      const firstAmt = Math.max(0, Number(document.getElementById("flexFirstAmt").value || 0));
+      const restAmt = Math.max(0, Number(document.getElementById("flexRestAmt").value || 0));
+      d.schedule.forEach((s, i) => {
+        if (!s.paid) s.amount = i < firstCount ? firstAmt : restAmt;
+      });
+      save(); openInstallments(d.id); render();
+      if (document.getElementById("ledgerBg").classList.contains("open")) renderLedger();
+    };
+
+    document.getElementById("btnBalanceLast").onclick = () => {
+      if (!activeInstDebtId) return;
+      const d = debts.find(x => x.id === activeInstDebtId);
+      if (!d || !d.schedule.length) return;
+      const targetRem = Math.max(0, Number(d.itemPrice) + Number(d.commission) - Number(d.downPayment || 0));
+      const otherSum = d.schedule.slice(0, -1).reduce((a, b) => a + Number(b.amount || 0), 0);
+      d.schedule[d.schedule.length - 1].amount = Math.max(0, targetRem - otherSum);
+      save(); openInstallments(d.id); render();
+      if (document.getElementById("ledgerBg").classList.contains("open")) renderLedger();
+    };
+
+    window.toggleInstallment = (id, idx) => {
+      const d = debts.find(x => x.id === id);
+      if (!d) return;
+      const s = d.schedule[idx];
+      s.paid = !s.paid;
+      s.paidDate = s.paid ? todayStr() : null;
+      if (!s.paid) d.notifiedDue = false;
+      else {
+        lastPaidIdx = idx;
+        triggerDollarAnimation();
+      }
+      save(); openInstallments(id); render();
+      if (document.getElementById("ledgerBg").classList.contains("open")) renderLedger();
+    };
+
+    function setPreviews() {
+      const map = [
+        ["cUniImg", "prevCUni"], ["cResImg", "prevCRes"],
+        ["gUniImg", "prevGUni"], ["gResImg", "prevGRes"]
+      ];
+      for (const [key, boxId] of map) {
+        document.getElementById(boxId).innerHTML = draftImgs[key]
+          ? `<img src="${draftImgs[key]}" alt="" />`
+          : `<span style="color:var(--muted);font-size:0.78rem">لا توجد صورة</span>`;
+      }
+    }
+
+    function bindFile(inputId, key) {
+      document.getElementById(inputId).onchange = (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => { draftImgs[key] = reader.result; setPreviews(); };
+        reader.readAsDataURL(file);
+      };
+    }
+    bindFile("cUniImg", "cUniImg"); bindFile("cResImg", "cResImg");
+    bindFile("gUniImg", "gUniImg"); bindFile("gResImg", "gResImg");
+
+    function updateCalc(fromPercent = false) {
+      const p = Number(document.getElementById("itemPrice").value || 0);
+      const down = Number(document.getElementById("downPayment").value || 0);
+      const mode = document.getElementById("commMode").value;
+      const rate = Number(document.getElementById("commRate").value || 0);
+      if (mode === "percent" && fromPercent) {
+        document.getElementById("commission").value = Math.round((p * rate) / 100);
+      }
+      const c = Number(document.getElementById("commission").value || 0);
+      const m = Math.max(1, Number(document.getElementById("months").value || 1));
+      const total = p + c;
+      const rem = Math.max(0, total - down);
+      document.getElementById("calcTotal").textContent = total.toLocaleString() + " د.ع";
+      document.getElementById("calcRemaining").textContent = rem.toLocaleString() + " د.ع";
+      document.getElementById("calcMonthly").textContent = Math.round(rem / m).toLocaleString() + " د.ع";
+    }
+
+    function openModal(debt = null) {
+      document.getElementById("debtForm").reset();
+      document.getElementById("editId").value = debt ? debt.id : "";
+      document.getElementById("modalTitle").textContent = debt ? "تعديل معاملة" : "إضافة معاملة تقسيط / دين";
+      document.getElementById("startDate").value = debt ? debt.startDate : todayStr();
+      draftImgs = {
+        cUniImg: debt?.cUniImg || "", cResImg: debt?.cResImg || "",
+        gUniImg: debt?.gUniImg || "", gResImg: debt?.gResImg || ""
+      };
+      setPreviews();
+      if (debt) {
+        cName.value = debt.cName; cPhone.value = debt.cPhone;
+        gName.value = debt.gName; gPhone.value = debt.gPhone;
+        itemName.value = debt.itemName; itemPrice.value = debt.itemPrice;
+        downPayment.value = debt.downPayment || 0;
+        commMode.value = debt.commMode || "fixed"; commRate.value = debt.commRate ?? 15;
+        commission.value = debt.commission; months.value = debt.months;
+      } else {
+        downPayment.value = 0; commMode.value = "percent"; commRate.value = 15; months.value = 10;
+      }
+      updateCalc(false);
+      document.getElementById("modalBg").classList.add("open");
+    }
+
+    window.openDocs = (id) => {
+      const d = debts.find(x => x.id === id);
+      if (!d) return;
+      document.getElementById("docsTitle").textContent = `صور البطاقات — ${d.cName}`;
+      const items = [
+        ["البطاقة الموحدة (الزبون)", d.cUniImg], ["بطاقة السكن (الزبون)", d.cResImg],
+        ["البطاقة الموحدة (الكفيل)", d.gUniImg], ["بطاقة السكن (الكفيل)", d.gResImg]
+      ];
+      document.getElementById("docsGrid").innerHTML = items.map(([label, src]) => `
+        <div class="doc-card">
+          <div style="font-size:0.84rem;font-weight:700">${label}</div>
+          ${src ? `<img src="${src}" onclick="window.open('${src}','_blank')" />` : `<div style="color:var(--muted);padding:40px 0;text-align:center">غير مرفوعة</div>`}
+        </div>
+      `).join("");
+      document.getElementById("docsBg").classList.add("open");
+    };
+
+    window.openEdit = (id) => openModal(debts.find(d => d.id === id));
+    window.removeDebt = (id) => {
+      if (!confirm("حذف هذه المعاملة؟")) return;
+      debts = debts.filter(x => x.id !== id);
+      save(); render();
+    };
+
+    document.getElementById("btnAdd").onclick = () => openModal();
+    document.getElementById("btnCancel").onclick = () => document.getElementById("modalBg").classList.remove("open");
+    document.getElementById("btnCloseForm").onclick = () => document.getElementById("modalBg").classList.remove("open");
+    document.getElementById("btnCloseDocs").onclick = () => document.getElementById("docsBg").classList.remove("open");
+    document.getElementById("btnCloseInst").onclick = () => document.getElementById("instBg").classList.remove("open");
+    document.getElementById("btnLedger").onclick = () => { renderLedger(); document.getElementById("ledgerBg").classList.add("open"); };
+    document.getElementById("btnCloseLedger").onclick = () => document.getElementById("ledgerBg").classList.remove("open");
+
+    document.getElementById("itemPrice").oninput = () => updateCalc(true);
+    document.getElementById("downPayment").oninput = () => updateCalc(false);
+    document.getElementById("commRate").oninput = () => updateCalc(true);
+    document.getElementById("commMode").onchange = () => updateCalc(true);
+    document.getElementById("commission").oninput = () => updateCalc(false);
+    document.getElementById("months").oninput = () => updateCalc(false);
+    document.getElementById("searchInput").oninput = render;
+
+    document.getElementById("debtForm").onsubmit = (e) => {
+      e.preventDefault();
+      const id = document.getElementById("editId").value || String(Date.now());
+      const existing = debts.find(d => d.id === id);
+      const price = Number(itemPrice.value || 0);
+      const down = Number(downPayment.value || 0);
+      const comm = Number(commission.value || 0);
+      const rem = Math.max(0, price + comm - down);
+      const m = Math.max(1, Number(months.value || 1));
+      const start = startDate.value;
+      const prevRem = existing ? Math.max(0, existing.itemPrice + existing.commission - (existing.downPayment || 0)) : -1;
+      const keepOldSchedule = existing && existing.months === m && existing.startDate === start && prevRem === rem;
+
+      const record = {
+        id,
+        cName: cName.value.trim(), cPhone: cPhone.value.trim(),
+        gName: gName.value.trim(), gPhone: gPhone.value.trim(),
+        cUniImg: draftImgs.cUniImg, cResImg: draftImgs.cResImg,
+        gUniImg: draftImgs.gUniImg, gResImg: draftImgs.gResImg,
+        itemName: itemName.value.trim(),
+        itemPrice: price, downPayment: down, commMode: commMode.value, commRate: Number(commRate.value || 0), commission: comm,
+        months: m, startDate: start,
+        schedule: keepOldSchedule ? existing.schedule : buildSchedule(rem, m, start),
+        notifiedDue: existing ? existing.notifiedDue : false
+      };
+      if (existing) debts = debts.map(d => d.id === id ? record : d);
+      else debts.unshift(record);
+      save();
+      document.getElementById("modalBg").classList.remove("open");
+      render();
+    };
+
+    document.querySelectorAll(".chip").forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll(".chip").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        currentFilter = btn.dataset.filter;
+        render();
+      };
+    });
+
+    document.getElementById("btnShowDue").onclick = () => document.querySelector('.chip[data-filter="due"]').click();
+    document.getElementById("btnNotify").onclick = async () => {
+      if (!("Notification" in window)) return alert("المتصفح لا يدعم الإشعارات.");
+      const perm = await Notification.requestPermission();
+      alert(perm === "granted" ? "تم تفعيل الإشعارات." : "لم يتم السماح بالإشعارات.");
+      syncAndNotify();
+    };
+    document.getElementById("btnTheme").onclick = () => document.body.classList.toggle("light");
+
+    document.getElementById("btnExport").onclick = () => {
+      const headers = ["الزبون","هاتف الزبون","الكفيل","الآيتم","الكلي","المقدمة","الباقي","عدد الأشهر","الحالة"];
+      const rows = debts.map(d => {
+        const total = Number(d.itemPrice) + Number(d.commission);
+        const down = Number(d.downPayment || 0);
+        const rem = d.schedule.filter(s => !s.paid).reduce((a, b) => a + Number(b.amount || 0), 0);
+        return [d.cName, d.cPhone, d.gName, d.itemName, total, down, rem, d.months, getDebtStatus(d)];
+      });
+      const csv = "\uFEFF" + [headers, ...rows].map(r => r.map(v => `"${String(v ?? "").replace(/"/g,'""')}"`).join(",")).join("\n");
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
+      a.download = "installments.csv";
+      a.click();
+    };
+
+    render();
+  </script>
+</body>
+</html>
