@@ -768,30 +768,10 @@
     render();
 	
   </script>
-  <script src="https://cdn.jsdelivr.net/npm/pocketbase/dist/pocketbase.umd.js"></script>
- <script> const pb = new PocketBase('[http://127.0.0.1:8090](http://127.0.0.1:8090)');</script>
- <script>
- const form = document.getElementById('deptForm');
-
-  form.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    
-    // جمع البيانات من النموذج
-    const formData = new FormData(form);
-    
-    // إرسالها لجدول department
-    try {
-      await pb.collection('department').create({
-        name: formData.get('deptName')
-      });
-      
-      alert('تم الحفظ بنجاح!');
-      form.reset(); // مسح الحقول بعد الإرسال
-    } catch (error) {
-      console.error('فشل الحفظ:', error);
-      alert('حدث خطأ أثناء الحفظ.');
-    }
-  });
-  </script>
+  <script sb_publishable_xdbrzNSxoN6jQBNt42XFjw_v0brunYL</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+  const supabase = supabase.createClient('https://gdatcrkcngnbnlzshsak.supabase.co', 'sb_publishable_xdbrzNSxoN6jQBNt42XFjw_v0brunYL');
+</script>
 </body>
 </html>
