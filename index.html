@@ -757,11 +757,19 @@
     btnTheme.onclick = () => document.body.classList.toggle("light");
     btnLockNow.onclick = () => { settingsBg.classList.remove("open"); setLockState(true); };
     btnExport.onclick = () => {
-      const headers = ["الزبون","هاتف الزبون","الكفيل","الآيتم","الكلي","المقدمة","الباقي","عدد الأشهر","الحالة"];
-      const rows = debts.map(d => { const total = Number(d.itemPrice)+Number(d.commission); const down = Number(d.downPayment||0); const rem = d.schedule.filter(s=>!s.paid).reduce((a,b)=>a+Number(b.amount||0),0); return [d.cName,d.cPhone,d.gName,d.itemName,total,down,rem,d.months,getDebtStatus(d)]; });
-      const csv = "\uFEFF" + [headers,...rows].map(r=>r.map(v=>`"${String(v??"").replace(/"/g,'""')}"`).join(",")).join("\n");
-      const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8;"})); a.download = "installments.csv"; a.click();
-    };
+      const headers = ["customer_name", "phone_num", "sponsor_name", "item_name", "total_amount", "down_payment", "remaining_amount", "months", "status"];
+  const rows = debts.map(d => {
+    const total = Number(d.itemPrice) + Number(d.commission);
+    const down = Number(d.downPayment||0);
+    const rem = d.schedule.filter(s=>!s.paid).reduce((a,b)=>a+Number(b.amount||0),0);
+    return [d.cName,d.cPhone,d.gName,d.itemName,total,down,rem,d.months,getDebtStatus(d)];
+  });
+  const csv = "\uFEFF" + [headers,...rows].map(r=>r.map(v=>`${String(v??"").replace(/"/g,'""')}`).join(",")).join("\n");
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8;"}));
+  a.download = "installments.csv";
+  a.click();
+};
+   
 
     buildKeypad();
     setLockState(true);
