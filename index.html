@@ -756,18 +756,32 @@
     };
     btnTheme.onclick = () => document.body.classList.toggle("light");
     btnLockNow.onclick = () => { settingsBg.classList.remove("open"); setLockState(true); };
-    btnExport.onclick = () => {
-      const headers = ["customer_name", "phone_num", "sponsor_name", "item_name", "total_amount", "down_payment", "remaining_amount", "months", "status"];
+    btnExport.onclick = async () => {
   const rows = debts.map(d => {
     const total = Number(d.itemPrice) + Number(d.commission);
-    const down = Number(d.downPayment||0);
-    const rem = d.schedule.filter(s=>!s.paid).reduce((a,b)=>a+Number(b.amount||0),0);
-    return [d.cName,d.cPhone,d.gName,d.itemName,total,down,rem,d.months,getDebtStatus(d)];
+    const down = Number(d.downPayment || 0);
+    const rem = d.schedule.filter(s => !s.paid).reduce((a, b) => a + Number(b.amount || 0), 0);
+    return {
+      cName: d.cName,
+      cPhone: d.cPhone,
+      gName: d.gName,
+      itemName: d.itemName,
+      total: total,
+      downPayment: down,
+      remaining: rem,
+      months: d.months,
+      status: getDebtStatus(d)
+    
   });
-  const csv = "\uFEFF" + [headers,...rows].map(r=>r.map(v=>`${String(v??"").replace(/"/g,'""')}`).join(",")).join("\n");
-  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8;"}));
-  a.download = "installments.csv";
-  a.click();
+
+  const { error } = await supabase.from('debts').insert(rows);
+  if (error) {
+    console.error('خطأ في إرسال البيانات:', error);
+    alert('حدث خطأ أثناء الإرسال');
+  } else {
+    alert('تم إرسال البيانات بنجاح إلى سوبابيس');
+  }
+
 };
    
 
