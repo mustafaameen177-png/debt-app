@@ -6,12 +6,12 @@
   );
   const IMG_KEYS = ["cUniImg", "cResImg", "gUniImg", "gResImg"];
   const BUCKET = "docs";
-  const urlToPath = new Map();   // رابط مؤقت -> مسار الصورة
-  const saved = new Map();       // id -> آخر نسخة محفوظة
+  const OLD_KEY = "debt_manager_v7";
+  const urlToPath = new Map();
+  const saved = new Map();
   let uid = null;
-  let queue = Promise.resolve(); // حتى ما يتداخل حفظ مع حفظ
+  let queue = Promise.resolve();
 
-  // شاشة دخول الحساب (فوق شاشة الرمز)
   const box = document.createElement("div");
   box.style.cssText = "position:fixed;inset:0;z-index:99999;background:#111;color:#fff;display:flex;align-items:center;justify-content:center";
   box.innerHTML = `<form style="display:flex;flex-direction:column;gap:10px;width:260px">
@@ -60,8 +60,7 @@
         }
         debts.sort((a, b) => Number(b.id) - Number(a.id));
       } else {
-        // أول مرة: ننقل البيانات القديمة من هذا المتصفح (بدون المثال التجريبي)
-        const old = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+        const old = JSON.parse(localStorage.getItem(OLD_KEY) || "[]");
         debts = old.filter(d => d.id !== "demo-1");
         if (debts.length) await save();
       }
@@ -106,13 +105,11 @@
     }
   }
 
-  // نستبدل دالة الحفظ القديمة
   save = function () {
     queue = queue.then(pushChanges).catch(err => alert("ما انحفظ: " + err.message));
     return queue;
   };
 
-  // الرمز ينقرا من الذاكرة اللي تعبّت من القاعدة
   getAuth = () => authData;
 
   document.getElementById("btnUpdateAuth").onclick = async () => {
@@ -126,6 +123,5 @@
     document.getElementById("settingsBg").classList.remove("open");
   };
 
-  // إذا الجلسة موجودة ندخل مباشرة
   sb.auth.getSession().then(({ data }) => { if (data.session) start(data.session.user); });
 })();
