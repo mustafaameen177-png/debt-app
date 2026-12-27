@@ -186,10 +186,7 @@
   </style>
 </head>
 <body class="locked">
-<form id="deptForm">
-  <input type="text" id="deptName" placeholder="اسم القسم" required>
-  <button type="submit">إرسال</button>
-</form>
+
   <div id="dollarFxLayer"></div>
 
   <div id="lockScreen" aria-modal="true" role="dialog">
@@ -756,7 +753,6 @@
     };
     btnTheme.onclick = () => document.body.classList.toggle("light");
     btnLockNow.onclick = () => { settingsBg.classList.remove("open"); setLockState(true); };
-   
     btnExport.onclick = () => {
       const headers = ["الزبون","هاتف الزبون","الكفيل","الآيتم","الكلي","المقدمة","الباقي","عدد الأشهر","الحالة"];
       const rows = debts.map(d => { const total = Number(d.itemPrice)+Number(d.commission); const down = Number(d.downPayment||0); const rem = d.schedule.filter(s=>!s.paid).reduce((a,b)=>a+Number(b.amount||0),0); return [d.cName,d.cPhone,d.gName,d.itemName,total,down,rem,d.months,getDebtStatus(d)]; });
@@ -764,13 +760,194 @@
       const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8;"})); a.download = "installments.csv"; a.click();
     };
 
-
     buildKeypad();
     setLockState(true);
     render();
 	
   </script>
- <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="cloud.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+  const SB_URL = 'https://gdatcrkcngnbnlzshsak.supabase.co';
+  const SB_KEY = 'sb_publishable_xdbrzNSxoN6jQBNt42XFjw_v0brunYL';
+  const sb = window.supabase.createClient(SB_URL, SB_KEY);
+
+  // الصور تنحفظ بمخزن الملفات، والجدول يحفظ الرابط فقط
+  const IMG_BUCKET = 'cards';
+  const IMG_KEYS = ['cUniImg', 'cResImg', 'gUniImg', 'gResImg'];
+  const isRawImg = v => typeof v === 'string' && v.startsWith('data:');
+
+  function rowToDebt(r) {
+    let sched = [];
+    try { sched = JSON.parse(r.schedule || '[]'); } catch (e) {}
+    return {
+      id: r.id, cName: r.c_name, cPhone: r.c_phone || '',
+      gName: r.g_name || '', gPhone: r.g_phone || '',
+      itemName: r.item_name || '', itemPrice: Number(r.item_price || 0),
+      downPayment: Number(r.down_payment || 0), commMode: r.comm_mode || 'fixed',
+      commRate: Number(r.comm_rate || 0), commission: Number(r.commission || 0),
+      months: r.months || 1, startDate: r.start_date || todayStr(),
+      cUniImg: r.c_uni_img || '', cResImg: r.c_res_img || '',
+      gUniImg: r.g_uni_img || '', gResImg: r.g_res_img || '',
+      schedule: sched
+    };
+  }
+
+  function debtToRow(d) {
+    return {
+      id: d.id, c_name: d.cName, c_phone: d.cPhone,
+      g_name: d.gName, g_phone: d.gPhone,
+      item_name: d.itemName, item_price: d.itemPrice,
+      down_payment: d.downPayment, comm_mode: d.commMode,
+      comm_rate: d.commRate, commission: d.commission,
+      months: d.months, start_date: d.startDate || null,
+      c_uni_img: d.cUniImg, c_res_img: d.cResImg,
+      g_uni_img: d.gUniImg, g_res_img: d.gResImg,
+      schedule: JSON.stringify(d.schedule)
+    };
+  }
+
+  // تصغير الصورة قبل الرفع
+  function shrinkImg(src) {
+    return new Promise(resolve => {
+      const im = new Image();
+      im.onload = () => {
+        const k = Math.min(1, 1600 / Math.max(im.width, im.height));
+        const c = document.createElement('canvas');
+        c.width = Math.round(im.width * k);
+        c.height = Math.round(im.height * k);
+        const x = c.getContext('2d');
+        x.fillStyle = '#fff';
+        x.fillRect(0, 0, c.width, c.height);
+        x.drawImage(im, 0, 0, c.width, c.height);
+        const out = c.toDataURL('image/jpeg', 0.8);
+        resolve(out.length < src.length ? out : src);
+      };
+      im.onerror = () => resolve(src);
+      im.src = src;
+    });
+  }
+
+  IMG_KEYS.forEach(key => {
+    document.getElementById(key).onchange = e => {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      const draft = draftImgs;
+      const r = new FileReader();
+      r.onload = async () => {
+        draft[key] = r.result;
+        const small = await shrinkImg(r.result);
+        if (draft[key] === r.result) draft[key] = small;
+        if (draft === draftImgs) setPreviews();
+      };
+      r.readAsDataURL(f);
+    };
+  });
+
+  async function uploadImg(id, key, src) {
+    const blob = await (await fetch(await shrinkImg(src))).blob();
+    const ext = (blob.type.split('/')[1] || 'jpg').replace('jpeg', 'jpg');
+    const path = `${id}/${key}-${Date.now()}.${ext}`;
+    const { error } = await sb.storage.from(IMG_BUCKET).upload(path, blob, { contentType: blob.type });
+    if (error) throw error;
+    return sb.storage.from(IMG_BUCKET).getPublicUrl(path).data.publicUrl;
+  }
+
+  const imgPaths = d => IMG_KEYS.map(k => d[k] || '')
+    .filter(v => v.includes(`/${IMG_BUCKET}/`) && !isRawImg(v))
+    .map(v => v.split(`/${IMG_BUCKET}/`)[1]);
+
+  async function dropFiles(paths) {
+    if (!paths.length) return;
+    const { error } = await sb.storage.from(IMG_BUCKET).remove(paths);
+    if (error) console.warn('image delete failed', error);
+  }
+
+  const warned = {};
+  function warnOnce(kind, text, e) {
+    console.warn(text, e);
+    if (!warned[kind]) { warned[kind] = true; alert(text + ': ' + (e.message || e)); }
+  }
+
+  const _origSave = save;
+  const synced = {};   // آخر نسخة موجودة بسوبابيس من كل معاملة
+  const remember = d => { synced[d.id] = JSON.stringify(debtToRow(d)); };
+  let cloudTimer = null, pushing = false, pushAgain = false;
+
+  async function pushAll() {
+    if (pushing) { pushAgain = true; return; }
+    pushing = true;
+    try {
+      for (const { id } of [...debts]) for (const key of IMG_KEYS) {
+        const src = debts.find(x => x.id === id)?.[key];
+        if (!isRawImg(src)) continue;
+        try {
+          const url = await uploadImg(id, key, src);
+          const cur = debts.find(x => x.id === id);
+          if (cur && cur[key] === src) cur[key] = url;
+          else await dropFiles([url.split(`/${IMG_BUCKET}/`)[1]]);
+        } catch (e) { warnOnce('img', 'تعذر رفع صورة إلى المخزن', e); }
+      }
+      _origSave();
+      const rows = debts.map(debtToRow).filter(r => synced[r.id] !== JSON.stringify(r));
+      if (rows.length) {
+        const { error } = await sb.from('debts').upsert(rows);
+        if (error) throw error;
+        const unused = [];
+        for (const r of rows) {
+          const now = imgPaths(rowToDebt(r));
+          if (synced[r.id]) unused.push(...imgPaths(rowToDebt(JSON.parse(synced[r.id]))).filter(p => !now.includes(p)));
+          synced[r.id] = JSON.stringify(r);
+        }
+        await dropFiles(unused);
+      }
+    } catch (e) { warnOnce('save', 'تعذر الحفظ في سوبابيس', e); }
+    pushing = false;
+    if (pushAgain) { pushAgain = false; pushAll(); }
+  }
+
+  save = function () {
+    _origSave();
+    clearTimeout(cloudTimer);
+    cloudTimer = setTimeout(pushAll, 600);
+  };
+
+  window.removeDebt = async function (id) {
+    if (!confirm('حذف هذه المعاملة؟')) return;
+    const old = debts.find(x => x.id === id);
+    if (!old) return;
+    document.getElementById(`card-${id}`)?.classList.add('exploding');
+    await new Promise(r => setTimeout(r, 420));
+    debts = debts.filter(x => x.id !== id);
+    _origSave(); render();
+    while (pushing) await new Promise(r => setTimeout(r, 100));
+    const { error } = await sb.from('debts').delete().eq('id', id);
+    if (error) {
+      debts = [old, ...debts];
+      _origSave(); render();
+      alert('تعذر الحذف من سوبابيس: ' + error.message);
+      return;
+    }
+    delete synced[id];
+    await dropFiles(imgPaths(old));
+  };
+
+  async function cloudLoad() {
+    const { data, error } = await sb.from('debts').select('*').order('created_at', { ascending: false });
+    if (error) {
+      debts.forEach(remember);
+      console.warn('cloud load failed', error);
+      return;
+    }
+    if (data.length) {
+      debts = data.map(rowToDebt);
+      debts.forEach(remember);
+      render();
+      // الصور القديمة المخزونة نصاً تنتقل للمخزن تلقائياً
+      if (debts.some(d => IMG_KEYS.some(k => isRawImg(d[k])))) pushAll();
+      else _origSave();
+    }
+  }
+  cloudLoad();
+</script>
 </body>
 </html>
